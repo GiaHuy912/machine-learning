@@ -1,0 +1,140 @@
+{
+  "best_model": "GradientBoosting",
+  "test_cutoff_date": "2023-01-01",
+  "train_fights": 6821,
+  "test_fights": 2069,
+  "models": {
+    "DecisionTree_ID3": {
+      "row_accuracy": 0.5785403576607057,
+      "row_roc_auc": 0.597763692016443,
+      "row_log_loss": 0.6869640349202069,
+      "fight_count": 2069,
+      "fight_accuracy": 0.583373610439826,
+      "fight_roc_auc": 0.6147143613300818,
+      "fight_log_loss": 0.672520414049765,
+      "fight_f1": 0.6225919439579685
+    },
+    "DecisionTree_CART": {
+      "row_accuracy": 0.5811986466892218,
+      "row_roc_auc": 0.6063306267273506,
+      "row_log_loss": 0.6818309720060106,
+      "fight_count": 2069,
+      "fight_accuracy": 0.5848235862735621,
+      "fight_roc_auc": 0.6242892115162857,
+      "fight_log_loss": 0.669159191857146,
+      "fight_f1": 0.6253815961622329
+    },
+    "LogisticRegression": {
+      "row_accuracy": 0.6048815853069116,
+      "row_roc_auc": 0.6566992410928806,
+      "row_log_loss": 0.6549937808233806,
+      "fight_count": 2069,
+      "fight_accuracy": 0.6036732721121315,
+      "fight_roc_auc": 0.6530969394506512,
+      "fight_log_loss": 0.6549937808233807,
+      "fight_f1": 0.6406660823838738
+    },
+    "SVM_RBF": {
+      "row_accuracy": 0.6029482841952634,
+      "row_roc_auc": 0.6432765108820604,
+      "row_log_loss": 0.6616458623472992,
+      "fight_count": 2069,
+      "fight_accuracy": 0.6031899468342194,
+      "fight_roc_auc": 0.638957258171232,
+      "fight_log_loss": 0.6616436672868391,
+      "fight_f1": 0.6441265713047247
+    },
+    "RandomForest": {
+      "row_accuracy": 0.6043982600289995,
+      "row_roc_auc": 0.6550712595260515,
+      "row_log_loss": 0.6570857573476312,
+      "fight_count": 2069,
+      "fight_accuracy": 0.6031899468342194,
+      "fight_roc_auc": 0.651842662432182,
+      "fight_log_loss": 0.6568836017899827,
+      "fight_f1": 0.6397542781921896
+    },
+    "HistGradientBoosting": {
+      "row_accuracy": 0.6041565973900435,
+      "row_roc_auc": 0.6485954249723356,
+      "row_log_loss": 0.6592835320124518,
+      "fight_count": 2069,
+      "fight_accuracy": 0.6041565973900435,
+      "fight_roc_auc": 0.6484177394657744,
+      "fight_log_loss": 0.6584184324818256,
+      "fight_f1": 0.6358381502890174
+    },
+    "GradientBoosting": {
+      "row_accuracy": 0.6169647172547125,
+      "row_roc_auc": 0.6598659677566676,
+      "row_log_loss": 0.6534877472684487,
+      "fight_count": 2069,
+      "fight_accuracy": 0.6128564523924601,
+      "fight_roc_auc": 0.6569670504168321,
+      "fight_log_loss": 0.6530124617217311,
+      "fight_f1": 0.6485300570425625
+    }
+  },
+  "top_features": [
+    {
+      "feature": "diff_age",
+      "importance": 0.08025947372441493
+    },
+    {
+      "feature": "diff_wins",
+      "importance": 0.009837065185372487
+    },
+    {
+      "feature": "diff_losses",
+      "importance": 0.00780090561000725
+    },
+    {
+      "feature": "diff_td_pf",
+      "importance": 0.007072194640158694
+    },
+    {
+      "feature": "diff_win_streak",
+      "importance": 0.004425936182842344
+    },
+    {
+      "feature": "diff_sig_str_acc",
+      "importance": 0.0038508047984926602
+    },
+    {
+      "feature": "diff_days_since_last",
+      "importance": 0.0033201018463773907
+    },
+    {
+      "feature": "diff_reach_in",
+      "importance": 0.00325307229251999
+    },
+    {
+      "feature": "diff_recent_sig_abs_pm",
+      "importance": 0.0030780304016038845
+    },
+    {
+      "feature": "diff_sig_str_abs_pm",
+      "importance": 0.002913413059033254
+    },
+    {
+      "feature": "diff_win_rate",
+      "importance": 0.0022153771257027027
+    },
+    {
+      "feature": "diff_finish_rate",
+      "importance": 0.0021728905211012978
+    },
+    {
+      "feature": "diff_weight_lbs",
+      "importance": 0.002116358516628239
+    },
+    {
+      "feature": "diff_sig_str_pm",
+      "importance": 0.001896727591192346
+    },
+    {
+      "feature": "diff_td_def",
+      "importance": 0.0015231082744400493
+    }
+  ]
+}
