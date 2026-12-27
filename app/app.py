@@ -131,6 +131,135 @@ HTML_PAGE = r"""<!DOCTYPE html>
       gap: 14px;
       align-items: end;
     }
+    .input-wrap {
+      position: relative;
+      display: flex;
+      align-items: center;
+    }
+    .input-wrap input[type="text"] {
+      padding-right: 42px;
+    }
+    .arrow-btn {
+      position: absolute;
+      right: 6px;
+      top: 50%;
+      transform: translateY(-50%);
+      width: 30px;
+      height: 30px;
+      margin: 0;
+      padding: 0;
+      border-radius: 7px;
+      background: rgba(255, 255, 255, 0.08);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      color: var(--text);
+      font-size: 0.95rem;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+    }
+    .arrow-btn:hover { background: rgba(230, 57, 70, 0.45); }
+    .drawer-backdrop {
+      display: none;
+      position: fixed;
+      inset: 0;
+      z-index: 40;
+      background: rgba(0, 0, 0, 0.45);
+    }
+    .drawer-backdrop.open { display: block; }
+    .drawer {
+      position: fixed;
+      top: 0;
+      bottom: 0;
+      width: min(340px, 88vw);
+      z-index: 50;
+      background: rgba(13, 17, 26, 0.96);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      display: flex;
+      flex-direction: column;
+      box-shadow: 0 0 36px rgba(0, 0, 0, 0.75);
+      transition: transform 0.22s ease;
+    }
+    .drawer.left { left: 0; transform: translateX(-105%); }
+    .drawer.right { right: 0; transform: translateX(105%); }
+    .drawer.open { transform: translateX(0); }
+    .drawer-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 14px 16px;
+      border-bottom: 1px solid var(--border);
+    }
+    .drawer-title { font-weight: 800; font-size: 1rem; }
+    .drawer-close {
+      width: 30px;
+      height: 30px;
+      margin: 0;
+      padding: 0;
+      border-radius: 7px;
+      background: rgba(255, 255, 255, 0.08);
+      color: var(--text);
+      font-size: 1rem;
+      cursor: pointer;
+    }
+    .drawer-search {
+      padding: 10px 14px;
+      border-bottom: 1px solid var(--border);
+    }
+    .drawer-search input {
+      width: 100%;
+      padding: 9px 12px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: #0b0f17;
+      color: var(--text);
+      font-size: 0.92rem;
+    }
+    .drawer-list {
+      flex: 1;
+      overflow-y: auto;
+      padding: 6px 8px 16px;
+    }
+    .roster-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 9px 10px;
+      border-radius: 8px;
+      cursor: pointer;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+    }
+    .roster-item:hover { background: rgba(230, 57, 70, 0.22); }
+    .roster-name {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      font-weight: 600;
+      font-size: 0.92rem;
+    }
+    .champ-badge {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 20px;
+      height: 20px;
+      padding: 0 5px;
+      border-radius: 5px;
+      background: linear-gradient(135deg, #facc15, #ca8a04);
+      color: #111827;
+      font-size: 0.72rem;
+      font-weight: 900;
+      box-shadow: 0 0 8px rgba(250, 204, 21, 0.45);
+    }
+    .roster-meta {
+      text-align: right;
+      font-size: 0.78rem;
+      color: var(--muted);
+      white-space: nowrap;
+    }
     label { display: block; font-size: 0.85rem; color: var(--muted); margin-bottom: 6px; }
     input[type="text"] {
       width: 100%;
@@ -262,12 +391,18 @@ HTML_PAGE = r"""<!DOCTYPE html>
       <div class="picker">
         <div>
           <label for="fa">Võ sĩ A (Góc Đỏ)</label>
-          <input id="fa" type="text" list="fighters" placeholder="VD: Islam Makhachev" value="Islam Makhachev" />
+          <div class="input-wrap">
+            <input id="fa" type="text" list="fighters" placeholder="VD: Islam Makhachev" value="Islam Makhachev" />
+            <button type="button" class="arrow-btn" id="open-a" title="Mở danh sách võ sĩ Góc Đỏ">▾</button>
+          </div>
         </div>
         <div class="vs">VS</div>
         <div>
           <label for="fb">Võ sĩ B (Góc Xanh)</label>
-          <input id="fb" type="text" list="fighters" placeholder="VD: Ilia Topuria" value="Ilia Topuria" />
+          <div class="input-wrap">
+            <input id="fb" type="text" list="fighters" placeholder="VD: Ilia Topuria" value="Ilia Topuria" />
+            <button type="button" class="arrow-btn" id="open-b" title="Mở danh sách võ sĩ Góc Xanh">▾</button>
+          </div>
         </div>
       </div>
       <datalist id="fighters"></datalist>
@@ -296,6 +431,18 @@ HTML_PAGE = r"""<!DOCTYPE html>
     </div>
   </div>
 
+  <div class="drawer-backdrop" id="drawer-backdrop"></div>
+  <aside class="drawer left" id="roster-drawer" aria-hidden="true">
+    <div class="drawer-header">
+      <div class="drawer-title" id="drawer-title">Danh sách võ sĩ</div>
+      <button type="button" class="drawer-close" id="drawer-close">✕</button>
+    </div>
+    <div class="drawer-search">
+      <input type="text" id="drawer-search-input" placeholder="Tìm tên võ sĩ..." />
+    </div>
+    <div class="drawer-list" id="drawer-list"></div>
+  </aside>
+
   <script>
     const fmt = (v, suffix = '', digits = 2) => {
       if (v === null || v === undefined || Number.isNaN(v)) return '—';
@@ -303,16 +450,71 @@ HTML_PAGE = r"""<!DOCTYPE html>
     };
     const fmtPct = (v) => (v === null || v === undefined ? '—' : (Number(v) * 100).toFixed(1) + '%');
 
+    let currentRoster = [];
+    let activeCorner = 'fa';
+
+    function renderRoster(filterText = '') {
+      const listEl = document.getElementById('drawer-list');
+      const q = filterText.trim().toLowerCase();
+      const filtered = q
+        ? currentRoster.filter(f => f.name.toLowerCase().includes(q))
+        : currentRoster;
+      if (!filtered.length) {
+        listEl.innerHTML = '<div style="padding:14px;color:#94a3b8;text-align:center;">Không tìm thấy võ sĩ phù hợp.</div>';
+        return;
+      }
+      listEl.innerHTML = filtered.slice(0, 300).map(f => {
+        const badge = f.is_champion
+          ? `<span class="champ-badge" title="Champion - ${f.champion_division}">C</span>`
+          : '';
+        return `<div class="roster-item" data-name="${f.name.replace(/"/g, '&quot;')}">
+          <div class="roster-name">${badge}<span>${f.name}</span></div>
+          <div class="roster-meta">${f.wins}-${f.losses} · ${f.division}</div>
+        </div>`;
+      }).join('');
+      listEl.querySelectorAll('.roster-item').forEach(el => {
+        el.addEventListener('click', () => {
+          document.getElementById(activeCorner).value = el.dataset.name;
+          closeDrawer();
+          runPredict();
+        });
+      });
+    }
+
+    function openDrawer(corner) {
+      activeCorner = corner;
+      const drawer = document.getElementById('roster-drawer');
+      const backdrop = document.getElementById('drawer-backdrop');
+      const divLabel = document.getElementById('division').value;
+      const cornerLabel = corner === 'fa' ? 'Góc Đỏ' : 'Góc Xanh';
+      drawer.classList.remove('left', 'right');
+      drawer.classList.add(corner === 'fa' ? 'left' : 'right');
+      document.getElementById('drawer-title').textContent = `${cornerLabel} · ${divLabel}`;
+      document.getElementById('drawer-search-input').value = '';
+      renderRoster('');
+      drawer.classList.add('open');
+      backdrop.classList.add('open');
+      document.getElementById('drawer-search-input').focus();
+    }
+
+    function closeDrawer() {
+      document.getElementById('roster-drawer').classList.remove('open');
+      document.getElementById('drawer-backdrop').classList.remove('open');
+    }
+
     async function loadFightersForDivision(div) {
-      const fRes = await fetch(`/api/fighters?division=${encodeURIComponent(div)}`);
-      const fighters = await fRes.json();
+      const fRes = await fetch(`/api/roster?division=${encodeURIComponent(div)}`);
+      currentRoster = await fRes.json();
       const dl = document.getElementById('fighters');
       dl.innerHTML = '';
-      fighters.forEach(name => {
+      currentRoster.forEach(item => {
         const opt = document.createElement('option');
-        opt.value = name;
+        opt.value = item.name;
         dl.appendChild(opt);
       });
+      if (document.getElementById('roster-drawer').classList.contains('open')) {
+        renderRoster(document.getElementById('drawer-search-input').value);
+      }
     }
 
     async function init() {
@@ -401,6 +603,11 @@ HTML_PAGE = r"""<!DOCTYPE html>
     }
 
     document.getElementById('predict-btn').addEventListener('click', runPredict);
+    document.getElementById('open-a').addEventListener('click', () => openDrawer('fa'));
+    document.getElementById('open-b').addEventListener('click', () => openDrawer('fb'));
+    document.getElementById('drawer-close').addEventListener('click', closeDrawer);
+    document.getElementById('drawer-backdrop').addEventListener('click', closeDrawer);
+    document.getElementById('drawer-search-input').addEventListener('input', (e) => renderRoster(e.target.value));
     init().then(runPredict);
   </script>
 </body>
@@ -445,6 +652,10 @@ class Handler(BaseHTTPRequestHandler):
             qs = parse_qs(parsed.query)
             div = (qs.get("division") or ["Auto"])[0]
             self._send_json(PREDICTOR.get_fighters_by_division(div))
+        elif parsed.path == "/api/roster":
+            qs = parse_qs(parsed.query)
+            div = (qs.get("division") or ["Auto"])[0]
+            self._send_json(PREDICTOR.get_roster(div))
         elif parsed.path == "/api/metrics":
             self._send_json(PREDICTOR.metrics)
         elif parsed.path == "/api/predict":

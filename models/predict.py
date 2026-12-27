@@ -120,12 +120,14 @@ class UFCPredictor:
         self.fighter_names: list[str] = sorted(self.profiles["fighter"].dropna().tolist())
         self.fighter_divisions: dict[str, list[str]] = {}
         self.current_division: dict[str, str] = {}
+        self.champions_by_division: dict[str, str] = {}
+        self.champion_divisions_by_fighter: dict[str, list[str]] = {}
         self._load_division_history()
 
     def _load_division_history(self) -> None:
         if not DATASET_PATH.exists():
             return
-        hist = pd.read_csv(DATASET_PATH, usecols=["date", "fighter_a", "weightclass"])
+        hist = pd.read_csv(DATASET_PATH, usecols=["date", "fighter_a", "weightclass", "target"])
         hist["division"] = hist["weightclass"].apply(normalize_division)
         hist = hist.sort_values("date", ascending=True)
 
@@ -147,6 +149,55 @@ class UFCPredictor:
         self.fighter_divisions = seen
         for name in seen:
             self.current_division[name] = last_regular.get(name, last_any.get(name, "Unknown"))
+
+        # Determine current champion per division from the most recent undisputed Title Bout winner
+        title_mask = (
+            (hist["target"] == 1)
+            & hist["weightclass"].astype(str).str.contains("Title Bout", na=False)
+            & (~hist["weightclass"].astype(str).str.contains("Interim|Tournament|BMF", na=False))
+            & (hist["division"] != "Unknown")
+        )
+        title_df = hist.loc[title_mask].sort_values("date", ascending=False).drop_duplicates(subset=["division"], keep="first")
+        for row in title_df.itertuples(index=False):
+            div = str(row.division)
+            champ = str(row.fighter_a)
+            self.champions_by_division[div] = champ
+            self.champion_divisions_by_fighter.setdefault(champ, []).append(div)
+
+    def get_roster(self, division: str = "Auto") -> list[dict[str, object]]:
+        allowed = set(self.get_fighters_by_division(division))
+        use_specific_div = division in DIVISION_WEIGHT_LBS
+        items: list[dict[str, object]] = []
+
+        for row in self.profiles.itertuples(index=False):
+            name = str(row.fighter)
+            if name not in allowed:
+                continue
+            wins = int(row.wins) if pd.notna(row.wins) else 0
+            losses = int(row.losses) if pd.notna(row.losses) else 0
+            curr_div = self.current_division.get(name, "Unknown")
+            champ_divs = self.champion_divisions_by_fighter.get(name, [])
+            if use_specific_div:
+                is_champ = self.champions_by_division.get(division) == name
+                champ_label = division if is_champ else ""
+            else:
+                is_champ = len(champ_divs) > 0
+                champ_label = champ_divs[0] if champ_divs else ""
+
+            items.append(
+                {
+                    "name": name,
+                    "wins": wins,
+                    "losses": losses,
+                    "division": curr_div,
+                    "is_champion": is_champ,
+                    "champion_division": champ_label,
+                }
+            )
+
+        # Champions pinned at the top, then sorted by UFC wins descending
+        items.sort(key=lambda x: (0 if x["is_champion"] else 1, -int(x["wins"]), str(x["name"])))
+        return items
 
     def get_fighters_by_division(self, division: str = "") -> list[str]:
         if not division or division in {"Auto", "Catch Weight", "Open Weight"}:
