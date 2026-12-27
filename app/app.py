@@ -244,7 +244,7 @@ HTML_PAGE = r"""<!DOCTYPE html>
       display: inline-flex;
       align-items: center;
       justify-content: center;
-      min-width: 20px;
+      min-width: 24px;
       height: 20px;
       padding: 0 5px;
       border-radius: 5px;
@@ -253,6 +253,20 @@ HTML_PAGE = r"""<!DOCTYPE html>
       font-size: 0.72rem;
       font-weight: 900;
       box-shadow: 0 0 8px rgba(250, 204, 21, 0.45);
+    }
+    .rank-badge {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 26px;
+      height: 20px;
+      padding: 0 4px;
+      border-radius: 5px;
+      background: rgba(148, 163, 184, 0.18);
+      border: 1px solid rgba(148, 163, 184, 0.35);
+      color: #e2e8f0;
+      font-size: 0.72rem;
+      font-weight: 700;
     }
     .roster-meta {
       text-align: right;
@@ -392,7 +406,7 @@ HTML_PAGE = r"""<!DOCTYPE html>
         <div>
           <label for="fa">Võ sĩ A (Góc Đỏ)</label>
           <div class="input-wrap">
-            <input id="fa" type="text" list="fighters" placeholder="VD: Islam Makhachev" value="Islam Makhachev" />
+            <input id="fa" type="text" placeholder="VD: Islam Makhachev" value="Islam Makhachev" />
             <button type="button" class="arrow-btn" id="open-a" title="Mở danh sách võ sĩ Góc Đỏ">▾</button>
           </div>
         </div>
@@ -400,12 +414,11 @@ HTML_PAGE = r"""<!DOCTYPE html>
         <div>
           <label for="fb">Võ sĩ B (Góc Xanh)</label>
           <div class="input-wrap">
-            <input id="fb" type="text" list="fighters" placeholder="VD: Ilia Topuria" value="Ilia Topuria" />
+            <input id="fb" type="text" placeholder="VD: Ilia Topuria" value="Ilia Topuria" />
             <button type="button" class="arrow-btn" id="open-b" title="Mở danh sách võ sĩ Góc Xanh">▾</button>
           </div>
         </div>
       </div>
-      <datalist id="fighters"></datalist>
       <button id="predict-btn">DỰ ĐOÁN KẾT QUẢ</button>
       <div id="err" class="error"></div>
     </div>
@@ -464,9 +477,12 @@ HTML_PAGE = r"""<!DOCTYPE html>
         return;
       }
       listEl.innerHTML = filtered.slice(0, 300).map(f => {
-        const badge = f.is_champion
-          ? `<span class="champ-badge" title="Champion - ${f.champion_division}">C</span>`
-          : '';
+        let badge = '';
+        if (f.is_champion) {
+          badge = `<span class="champ-badge" title="Champion - ${f.champion_division}">C</span>`;
+        } else if (f.rank !== null && f.rank !== undefined) {
+          badge = `<span class="rank-badge" title="Top 15 theo điểm phong độ & thành tích">#${f.rank}</span>`;
+        }
         return `<div class="roster-item" data-name="${f.name.replace(/"/g, '&quot;')}">
           <div class="roster-name">${badge}<span>${f.name}</span></div>
           <div class="roster-meta">${f.wins}-${f.losses} · ${f.division}</div>
@@ -505,13 +521,6 @@ HTML_PAGE = r"""<!DOCTYPE html>
     async function loadFightersForDivision(div) {
       const fRes = await fetch(`/api/roster?division=${encodeURIComponent(div)}`);
       currentRoster = await fRes.json();
-      const dl = document.getElementById('fighters');
-      dl.innerHTML = '';
-      currentRoster.forEach(item => {
-        const opt = document.createElement('option');
-        opt.value = item.name;
-        dl.appendChild(opt);
-      });
       if (document.getElementById('roster-drawer').classList.contains('open')) {
         renderRoster(document.getElementById('drawer-search-input').value);
       }

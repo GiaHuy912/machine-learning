@@ -14,6 +14,7 @@ import pandas as pd
 ROOT_DIR = Path(__file__).resolve().parents[1]
 PROFILES_PATH = ROOT_DIR / "data" / "processed" / "fighter_profiles.csv"
 DATASET_PATH = ROOT_DIR / "data" / "processed" / "ufc_ml_dataset.csv"
+RANKINGS_PATH = ROOT_DIR / "data" / "processed" / "ufc_official_rankings.json"
 MODEL_PATH = ROOT_DIR / "models" / "best_model.joblib"
 FEATURES_PATH = ROOT_DIR / "models" / "feature_columns.json"
 METRICS_PATH = ROOT_DIR / "models" / "model_metrics.json"
@@ -122,7 +123,28 @@ class UFCPredictor:
         self.current_division: dict[str, str] = {}
         self.champions_by_division: dict[str, str] = {}
         self.champion_divisions_by_fighter: dict[str, list[str]] = {}
+        self.official_rankings: dict[str, dict[str, object]] = {}
         self._load_division_history()
+        self._load_official_rankings()
+
+    def _load_official_rankings(self) -> None:
+        if not RANKINGS_PATH.exists():
+            return
+        with open(RANKINGS_PATH, "r", encoding="utf-8") as f:
+            raw = json.load(f)
+        self.official_rankings = raw.get("divisions", {})
+        # Prefer official champions from ufc.com/rankings when available
+        self.champion_divisions_by_fighter = {}
+        for div, info in self.official_rankings.items():
+            champ_raw = str(info.get("champion") or "").strip()
+            if not champ_raw:
+                continue
+            try:
+                champ_resolved = self.resolve_name(champ_raw)
+            except ValueError:
+                champ_resolved = champ_raw
+            self.champions_by_division[div] = champ_resolved
+            self.champion_divisions_by_fighter.setdefault(champ_resolved, []).append(div)
 
     def _load_division_history(self) -> None:
         if not DATASET_PATH.exists():
@@ -164,9 +186,82 @@ class UFCPredictor:
             self.champions_by_division[div] = champ
             self.champion_divisions_by_fighter.setdefault(champ, []).append(div)
 
+        # Track each fighter's last fight date in each division for active Top 15 rankings
+        last_in_div: dict[tuple[str, str], str] = {}
+        for row in hist.itertuples(index=False):
+            d = str(row.division)
+            if d in DIVISION_WEIGHT_LBS:
+                last_in_div[(str(row.fighter_a), d)] = str(row.date)
+        self.last_fight_in_div = last_in_div
+        self.latest_dataset_date = pd.to_datetime(hist["date"].max())
+
+    def _compute_division_top15(self, division: str) -> dict[str, int]:
+        """Return official UFC #1-#15 rankings when available, else fallback to power ranking."""
+        if division not in DIVISION_WEIGHT_LBS:
+            return {}
+        if division in self.official_rankings:
+            rank_map: dict[str, int] = {}
+            for entry in self.official_rankings[division].get("ranked", []):
+                raw_name = str(entry.get("name") or "").strip()
+                rank_num = int(entry.get("rank", 0))
+                if not raw_name or rank_num <= 0:
+                    continue
+                try:
+                    resolved = self.resolve_name(raw_name)
+                except ValueError:
+                    continue
+                if resolved != self.champions_by_division.get(division):
+                    rank_map[resolved] = rank_num
+            return rank_map
+
+        champ = self.champions_by_division.get(division)
+        scored: list[tuple[float, str]] = []
+        cutoff = self.latest_dataset_date - pd.Timedelta(days=900)  # ~2.5 years active window
+
+        for row in self.profiles.itertuples(index=False):
+            name = str(row.fighter)
+            if name == champ:
+                continue
+            if self.current_division.get(name) != division:
+                continue
+            last_str = self.last_fight_in_div.get((name, division))
+            if not last_str:
+                continue
+            last_dt = pd.to_datetime(last_str)
+            if last_dt < cutoff:
+                continue
+
+            wins = float(row.wins) if pd.notna(row.wins) else 0.0
+            losses = float(row.losses) if pd.notna(row.losses) else 0.0
+            win_rate = float(row.win_rate) if pd.notna(row.win_rate) else 0.0
+            win_streak = float(row.win_streak) if pd.notna(row.win_streak) else 0.0
+            recent_wr = float(row.recent_win_rate) if pd.notna(row.recent_win_rate) else win_rate
+            days_idle = max(0.0, float((self.latest_dataset_date - last_dt).days))
+
+            # Power-ranking score combining career resume, form, streak, and recency
+            score = (
+                wins * 1.1
+                + win_rate * 8.0
+                + win_streak * 2.4
+                + recent_wr * 5.0
+                - losses * 0.45
+                - (days_idle / 365.0) * 3.0
+            )
+            scored.append((score, name))
+
+        scored.sort(key=lambda x: x[0], reverse=True)
+        return {name: idx + 1 for idx, (_, name) in enumerate(scored[:15])}
+
     def get_roster(self, division: str = "Auto") -> list[dict[str, object]]:
         allowed = set(self.get_fighters_by_division(division))
         use_specific_div = division in DIVISION_WEIGHT_LBS
+        rank_map = self._compute_division_top15(division) if use_specific_div else {}
+        if use_specific_div:
+            # Always include official champion and Top 15 fighters even if they just moved up a division
+            champ_name = self.champions_by_division.get(division)
+            if champ_name:
+                allowed.add(champ_name)
+            allowed.update(rank_map.keys())
         items: list[dict[str, object]] = []
 
         for row in self.profiles.itertuples(index=False):
@@ -180,9 +275,11 @@ class UFCPredictor:
             if use_specific_div:
                 is_champ = self.champions_by_division.get(division) == name
                 champ_label = division if is_champ else ""
+                rank = rank_map.get(name)
             else:
                 is_champ = len(champ_divs) > 0
                 champ_label = champ_divs[0] if champ_divs else ""
+                rank = None
 
             items.append(
                 {
@@ -192,11 +289,19 @@ class UFCPredictor:
                     "division": curr_div,
                     "is_champion": is_champ,
                     "champion_division": champ_label,
+                    "rank": rank,
                 }
             )
 
-        # Champions pinned at the top, then sorted by UFC wins descending
-        items.sort(key=lambda x: (0 if x["is_champion"] else 1, -int(x["wins"]), str(x["name"])))
+        # Order: Champion (C) -> Top 15 (#1..#15) -> rest sorted by UFC wins descending
+        items.sort(
+            key=lambda x: (
+                0 if x["is_champion"] else (1 if x["rank"] is not None else 2),
+                int(x["rank"]) if x["rank"] is not None else 999,
+                -int(x["wins"]),
+                str(x["name"]),
+            )
+        )
         return items
 
     def get_fighters_by_division(self, division: str = "") -> list[str]:
