@@ -17,7 +17,7 @@ from urllib.parse import parse_qs, urlparse
 ROOT_DIR = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT_DIR))
 
-from models.predict import UFCPredictor
+from models.predict import ALL_DIVISIONS, UFCPredictor
 
 PREDICTOR = UFCPredictor()
 
@@ -41,27 +41,90 @@ HTML_PAGE = r"""<!DOCTYPE html>
     body {
       margin: 0;
       font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
-      background: radial-gradient(circle at top, #1b1116 0%, var(--bg) 50%);
+      background: #080a0f;
       color: var(--text);
       min-height: 100vh;
+      position: relative;
+      overflow-x: hidden;
     }
-    .container { max-width: 960px; margin: 0 auto; padding: 32px 16px 64px; }
-    header { text-align: center; margin-bottom: 28px; }
+    /* 3-panel fixed background: Left image | Center UFC 6 | Right image */
+    .bg-triptych {
+      position: fixed;
+      inset: 0;
+      z-index: -2;
+      display: flex;
+      width: 100vw;
+      height: 100vh;
+      overflow: hidden;
+    }
+    .bg-panel {
+      height: 100%;
+      background-repeat: no-repeat;
+      background-position: center center;
+      background-size: cover;
+    }
+    .bg-left {
+      flex: 1;
+      background-image: url('/bg-left.avif');
+      background-position: center top;
+    }
+    .bg-center {
+      width: min(100vh, 48vw);
+      flex-shrink: 0;
+      background-image: url('/background.jpg');
+      background-size: cover;
+      box-shadow: 0 0 40px rgba(0, 0, 0, 0.85);
+      z-index: 1;
+    }
+    .bg-right {
+      flex: 1;
+      background-image: url('/bg-right.jpg');
+      background-position: center center;
+    }
+    /* Subtle dark overlay so foreground cards remain crisp and readable */
+    .bg-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: -1;
+      background: linear-gradient(180deg, rgba(8, 10, 15, 0.35) 0%, rgba(8, 10, 15, 0.58) 100%);
+      pointer-events: none;
+    }
+    @media (max-width: 900px) {
+      .bg-left, .bg-right { display: none; }
+      .bg-center { width: 100vw; }
+    }
+    .container { max-width: 780px; margin: 0 auto; padding: 28px 16px 56px; }
+    header { text-align: center; margin-bottom: 22px; }
     header h1 {
       margin: 0;
-      font-size: 2.2rem;
+      font-size: 2.1rem;
       letter-spacing: 1px;
       text-transform: uppercase;
+      text-shadow: 0 3px 14px rgba(0, 0, 0, 0.9);
     }
     header h1 span { color: var(--red); }
-    header p { color: var(--muted); margin: 8px 0 0; font-size: 0.95rem; }
+    header p { color: #e2e8f0; margin: 8px 0 0; font-size: 0.92rem; text-shadow: 0 1px 6px rgba(0, 0, 0, 0.95); }
     .card {
-      background: var(--card);
-      border: 1px solid var(--border);
+      background: rgba(13, 17, 26, 0.76);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      border: 1px solid rgba(255, 255, 255, 0.14);
       border-radius: 14px;
-      padding: 22px;
-      margin-bottom: 20px;
+      padding: 20px;
+      margin-bottom: 18px;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
     }
+    select {
+      width: 100%;
+      padding: 11px 14px;
+      background: #0d1118;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      color: var(--text);
+      font-size: 0.95rem;
+    }
+    select:focus { outline: none; border-color: var(--red); }
+    .division-row { margin-bottom: 14px; }
     .picker {
       display: grid;
       grid-template-columns: 1fr auto 1fr;
@@ -128,6 +191,17 @@ HTML_PAGE = r"""<!DOCTYPE html>
       margin-bottom: 6px;
     }
     .sub-banner { text-align: center; color: var(--muted); font-size: 0.9rem; }
+    .weight-warn {
+      margin: 10px auto 4px;
+      padding: 8px 14px;
+      border-radius: 10px;
+      background: rgba(245, 158, 11, 0.16);
+      border: 1px solid rgba(245, 158, 11, 0.45);
+      color: #fde68a;
+      font-size: 0.85rem;
+      text-align: center;
+      max-width: 640px;
+    }
     table { width: 100%; border-collapse: collapse; margin-top: 10px; }
     th, td {
       padding: 10px 8px;
@@ -149,12 +223,29 @@ HTML_PAGE = r"""<!DOCTYPE html>
       margin: 0 4px;
     }
     @media (max-width: 640px) {
-      .picker { grid-template-columns: 1fr; }
+      select {
+      width: 100%;
+      padding: 11px 14px;
+      background: #0d1118;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      color: var(--text);
+      font-size: 0.95rem;
+    }
+    select:focus { outline: none; border-color: var(--red); }
+    .division-row { margin-bottom: 14px; }
+    .picker { grid-template-columns: 1fr; }
       .vs { text-align: center; padding: 0; }
     }
   </style>
 </head>
 <body>
+  <div class="bg-triptych" aria-hidden="true">
+    <div class="bg-panel bg-left"></div>
+    <div class="bg-panel bg-center"></div>
+    <div class="bg-panel bg-right"></div>
+  </div>
+  <div class="bg-overlay" aria-hidden="true"></div>
   <div class="container">
     <header>
       <h1>UFC <span>AI</span> Predictor</h1>
@@ -162,6 +253,12 @@ HTML_PAGE = r"""<!DOCTYPE html>
     </header>
 
     <div class="card">
+      <div class="division-row">
+        <label for="division">Hạng cân thi đấu</label>
+        <select id="division">
+          <option value="Auto">Tự động (theo hạng cân hiện tại của mỗi võ sĩ)</option>
+        </select>
+      </div>
       <div class="picker">
         <div>
           <label for="fa">Võ sĩ A (Góc Đỏ)</label>
@@ -181,6 +278,7 @@ HTML_PAGE = r"""<!DOCTYPE html>
     <div id="result" class="card" style="display:none;">
       <div class="winner-banner" id="winner-text"></div>
       <div class="sub-banner" id="sub-text"></div>
+      <div class="weight-warn" id="weight-warn" style="display:none;"></div>
       <div class="prob-bar">
         <div class="prob-a" id="bar-a"></div>
         <div class="prob-b" id="bar-b"></div>
@@ -205,15 +303,32 @@ HTML_PAGE = r"""<!DOCTYPE html>
     };
     const fmtPct = (v) => (v === null || v === undefined ? '—' : (Number(v) * 100).toFixed(1) + '%');
 
-    async function init() {
-      const [fRes, mRes] = await Promise.all([fetch('/api/fighters'), fetch('/api/metrics')]);
+    async function loadFightersForDivision(div) {
+      const fRes = await fetch(`/api/fighters?division=${encodeURIComponent(div)}`);
       const fighters = await fRes.json();
       const dl = document.getElementById('fighters');
+      dl.innerHTML = '';
       fighters.forEach(name => {
         const opt = document.createElement('option');
         opt.value = name;
         dl.appendChild(opt);
       });
+    }
+
+    async function init() {
+      const [dRes, mRes] = await Promise.all([fetch('/api/divisions'), fetch('/api/metrics')]);
+      const divisions = await dRes.json();
+      const sel = document.getElementById('division');
+      divisions.forEach(d => {
+        const opt = document.createElement('option');
+        opt.value = d;
+        opt.textContent = d;
+        sel.appendChild(opt);
+      });
+      sel.addEventListener('change', () => {
+        loadFightersForDivision(sel.value);
+      });
+      await loadFightersForDivision('Auto');
       const m = await mRes.json();
       if (m.best_model && m.models && m.models[m.best_model]) {
         const bm = m.models[m.best_model];
@@ -228,10 +343,11 @@ HTML_PAGE = r"""<!DOCTYPE html>
     async function runPredict() {
       const a = document.getElementById('fa').value.trim();
       const b = document.getElementById('fb').value.trim();
+      const mode = document.getElementById('division').value;
       const err = document.getElementById('err');
       err.textContent = '';
       if (!a || !b) { err.textContent = 'Vui lòng nhập tên 2 võ sĩ.'; return; }
-      const res = await fetch(`/api/predict?a=${encodeURIComponent(a)}&b=${encodeURIComponent(b)}`);
+      const res = await fetch(`/api/predict?a=${encodeURIComponent(a)}&b=${encodeURIComponent(b)}&mode=${encodeURIComponent(mode)}`);
       const data = await res.json();
       if (!res.ok) { err.textContent = data.error || 'Lỗi dự đoán.'; return; }
 
@@ -243,6 +359,13 @@ HTML_PAGE = r"""<!DOCTYPE html>
       document.getElementById('winner-text').textContent = `Dự đoán thắng: ${data.predicted_winner}`;
       document.getElementById('sub-text').textContent =
         `Độ tin cậy: ${(data.confidence * 100).toFixed(1)}% · Dữ liệu lịch sử trước trận (đến ${fa.last_fight_date > fb.last_fight_date ? fa.last_fight_date : fb.last_fight_date})`;
+      const warnEl = document.getElementById('weight-warn');
+      if (data.warning_reason) {
+        warnEl.style.display = 'block';
+        warnEl.textContent = `⚠️ ${data.warning_reason}`;
+      } else {
+        warnEl.style.display = 'none';
+      }
       document.getElementById('bar-a').style.width = `${pa}%`;
       document.getElementById('bar-a').textContent = `${pa}%`;
       document.getElementById('bar-b').style.width = `${pb}%`;
@@ -250,7 +373,10 @@ HTML_PAGE = r"""<!DOCTYPE html>
       document.getElementById('th-a').textContent = fa.fighter;
       document.getElementById('th-b').textContent = fb.fighter;
 
+      const fmtDivs = (arr) => (arr && arr.length ? arr.join(', ') : '—');
       const rows = [
+        ['Hạng cân hiện tại', fa.current_division || '—', fb.current_division || '—'],
+        ['Các hạng cân đã đấu', fmtDivs(fa.divisions_history), fmtDivs(fb.divisions_history)],
         ['Thành tích UFC (W-L)', `${Math.round(fa.wins || 0)}-${Math.round(fa.losses || 0)}`, `${Math.round(fb.wins || 0)}-${Math.round(fb.losses || 0)}`],
         ['Tỷ lệ thắng', fmtPct(fa.win_rate), fmtPct(fb.win_rate)],
         ['Chuỗi thắng hiện tại', Math.round(fa.win_streak || 0), Math.round(fb.win_streak || 0)],
@@ -300,16 +426,34 @@ class Handler(BaseHTTPRequestHandler):
             self.send_header("Content-Length", str(len(raw)))
             self.end_headers()
             self.wfile.write(raw)
+        elif parsed.path in {"/background.jpg", "/bg-left.avif", "/bg-right.jpg"}:
+            filename = parsed.path.lstrip("/")
+            content_type = "image/avif" if filename.endswith(".avif") else "image/jpeg"
+            img_path = Path(__file__).resolve().parent / filename
+            if img_path.exists():
+                raw = img_path.read_bytes()
+                self.send_response(200)
+                self.send_header("Content-Type", content_type)
+                self.send_header("Content-Length", str(len(raw)))
+                self.end_headers()
+                self.wfile.write(raw)
+            else:
+                self._send_json({"error": "Background image not found"}, status=404)
+        elif parsed.path == "/api/divisions":
+            self._send_json(ALL_DIVISIONS)
         elif parsed.path == "/api/fighters":
-            self._send_json(PREDICTOR.fighter_names)
+            qs = parse_qs(parsed.query)
+            div = (qs.get("division") or ["Auto"])[0]
+            self._send_json(PREDICTOR.get_fighters_by_division(div))
         elif parsed.path == "/api/metrics":
             self._send_json(PREDICTOR.metrics)
         elif parsed.path == "/api/predict":
             qs = parse_qs(parsed.query)
             a = (qs.get("a") or [""])[0]
             b = (qs.get("b") or [""])[0]
+            mode = (qs.get("mode") or ["Auto"])[0]
             try:
-                res = PREDICTOR.predict(a, b)
+                res = PREDICTOR.predict(a, b, fight_mode=mode)
                 self._send_json(res)
             except Exception as exc:
                 self._send_json({"error": str(exc)}, status=400)

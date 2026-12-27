@@ -13,9 +13,61 @@ import pandas as pd
 
 ROOT_DIR = Path(__file__).resolve().parents[1]
 PROFILES_PATH = ROOT_DIR / "data" / "processed" / "fighter_profiles.csv"
+DATASET_PATH = ROOT_DIR / "data" / "processed" / "ufc_ml_dataset.csv"
 MODEL_PATH = ROOT_DIR / "models" / "best_model.joblib"
 FEATURES_PATH = ROOT_DIR / "models" / "feature_columns.json"
 METRICS_PATH = ROOT_DIR / "models" / "model_metrics.json"
+
+DIVISION_WEIGHT_LBS: dict[str, float] = {
+    "Women's Strawweight": 115.0,
+    "Strawweight": 115.0,
+    "Women's Flyweight": 125.0,
+    "Flyweight": 125.0,
+    "Women's Bantamweight": 135.0,
+    "Bantamweight": 135.0,
+    "Women's Featherweight": 145.0,
+    "Featherweight": 145.0,
+    "Lightweight": 155.0,
+    "Welterweight": 170.0,
+    "Middleweight": 185.0,
+    "Light Heavyweight": 205.0,
+    "Heavyweight": 265.0,
+}
+
+ALL_DIVISIONS: list[str] = [
+    "Flyweight",
+    "Bantamweight",
+    "Featherweight",
+    "Lightweight",
+    "Welterweight",
+    "Middleweight",
+    "Light Heavyweight",
+    "Heavyweight",
+    "Women's Strawweight",
+    "Women's Flyweight",
+    "Women's Bantamweight",
+    "Women's Featherweight",
+    "Catch Weight",
+    "Open Weight",
+]
+
+
+def normalize_division(raw: object) -> str:
+    if not isinstance(raw, str):
+        return "Unknown"
+    s = raw.lower()
+    if "open weight" in s or "super heavyweight" in s:
+        return "Open Weight"
+    if "catch weight" in s or "catchweight" in s:
+        return "Catch Weight"
+    is_women = "women" in s
+    for name in ("strawweight", "flyweight", "bantamweight", "featherweight", "lightweight", "welterweight", "middleweight", "light heavyweight", "heavyweight"):
+        if name in s:
+            if name == "lightweight" and "light heavyweight" in s:
+                continue
+            title = name.title()
+            return f"Women's {title}" if is_women else title
+    return "Unknown"
 
 DIFF_COLS = [
     "fights",
@@ -66,6 +118,44 @@ class UFCPredictor:
         self.profiles = pd.read_csv(PROFILES_PATH)
         self.profiles["fighter_lower"] = self.profiles["fighter"].str.lower()
         self.fighter_names: list[str] = sorted(self.profiles["fighter"].dropna().tolist())
+        self.fighter_divisions: dict[str, list[str]] = {}
+        self.current_division: dict[str, str] = {}
+        self._load_division_history()
+
+    def _load_division_history(self) -> None:
+        if not DATASET_PATH.exists():
+            return
+        hist = pd.read_csv(DATASET_PATH, usecols=["date", "fighter_a", "weightclass"])
+        hist["division"] = hist["weightclass"].apply(normalize_division)
+        hist = hist.sort_values("date", ascending=True)
+
+        seen: dict[str, list[str]] = {}
+        last_regular: dict[str, str] = {}
+        last_any: dict[str, str] = {}
+        for row in hist.itertuples(index=False):
+            name = str(row.fighter_a)
+            div = str(row.division)
+            if div == "Unknown":
+                continue
+            lst = seen.setdefault(name, [])
+            if div not in lst:
+                lst.append(div)
+            last_any[name] = div
+            if div not in {"Catch Weight", "Open Weight"}:
+                last_regular[name] = div
+
+        self.fighter_divisions = seen
+        for name in seen:
+            self.current_division[name] = last_regular.get(name, last_any.get(name, "Unknown"))
+
+    def get_fighters_by_division(self, division: str = "") -> list[str]:
+        if not division or division in {"Auto", "Catch Weight", "Open Weight"}:
+            return self.fighter_names
+        return sorted(
+            name
+            for name in self.fighter_names
+            if division in self.fighter_divisions.get(name, [])
+        )
 
     def resolve_name(self, query: str) -> str:
         q = query.strip().lower()
@@ -85,7 +175,18 @@ class UFCPredictor:
     def get_profile(self, name: str) -> dict[str, object]:
         resolved = self.resolve_name(name)
         row = self.profiles[self.profiles["fighter"] == resolved].iloc[0]
-        return {k: (None if pd.isna(v) else v) for k, v in row.to_dict().items() if k != "fighter_lower"}
+        prof = {k: (None if pd.isna(v) else v) for k, v in row.to_dict().items() if k != "fighter_lower"}
+        curr_div = self.current_division.get(resolved, "Unknown")
+        all_divs = self.fighter_divisions.get(resolved, [])
+        prof["current_division"] = curr_div
+        prof["divisions_history"] = all_divs
+        # Use effective weight of current division so multi-division fighters (e.g., Alex Pereira -> Heavyweight)
+        # aren't stuck with their outdated debut weight from ufc_fighter_tott.csv
+        if curr_div in DIVISION_WEIGHT_LBS:
+            prof["effective_weight_lbs"] = DIVISION_WEIGHT_LBS[curr_div]
+        else:
+            prof["effective_weight_lbs"] = prof.get("weight_lbs")
+        return prof
 
     def _build_features(self, prof_a: dict[str, object], prof_b: dict[str, object]) -> pd.DataFrame:
         row: dict[str, float] = {}
@@ -107,7 +208,7 @@ class UFCPredictor:
         row["same_stance"] = 1.0 if (stance_a == stance_b and stance_a != "Unknown") else 0.0
         return pd.DataFrame([[row[c] for c in self.feature_cols]], columns=self.feature_cols)
 
-    def predict(self, fighter_a: str, fighter_b: str) -> dict[str, object]:
+    def predict(self, fighter_a: str, fighter_b: str, fight_mode: str = "Auto") -> dict[str, object]:
         prof_a = self.get_profile(fighter_a)
         prof_b = self.get_profile(fighter_b)
 
@@ -118,6 +219,56 @@ class UFCPredictor:
         p_ba = float(self.model.predict_proba(x_ba)[0, 1])
         # Symmetric average guarantees P(A beats B) + P(B beats A) == 1.0
         prob_a = 0.5 * (p_ab + (1.0 - p_ba))
+
+        div_a = str(prof_a.get("current_division") or "Unknown")
+        div_b = str(prof_b.get("current_division") or "Unknown")
+        shared_divisions = [d for d in prof_a.get("divisions_history", []) if d in prof_b.get("divisions_history", [])]
+
+        # Out-of-distribution (OOD) cross-weight-class adjustment:
+        # Uses each fighter's CURRENT division weight (e.g., Alex Pereira = Heavyweight),
+        # NOT their outdated debut weight from ufc_fighter_tott.csv.
+        # - In a regular shared division or Catch Weight: fighters weigh in at the agreed limit -> no penalty.
+        # - In Open Weight or Auto with different current divisions: apply smooth symmetric log-odds shift.
+        wa = prof_a.get("effective_weight_lbs")
+        wb = prof_b.get("effective_weight_lbs")
+        weight_diff_lbs: float | None = None
+        cross_weight_adjusted = False
+        warning_reason = ""
+
+        if wa is not None and wb is not None and np.isfinite(float(wa)) and np.isfinite(float(wb)):
+            delta_w = float(wa) - float(wb)
+            weight_diff_lbs = round(abs(delta_w), 1)
+        else:
+            delta_w = 0.0
+
+        same_current_div = (div_a == div_b and div_a != "Unknown")
+        if fight_mode == "Catch Weight":
+            warning_reason = "Trận Catch Weight — hai võ sĩ thống nhất mức cân chung (không áp dụng phạt chênh lệch trọng lượng)."
+        elif fight_mode == "Open Weight":
+            if abs(delta_w) > 15.0:
+                excess = abs(delta_w) - 15.0
+                logit_a = float(np.log(np.clip(prob_a, 1e-6, 1.0 - 1e-6) / (1.0 - np.clip(prob_a, 1e-6, 1.0 - 1e-6))))
+                logit_shift = 0.045 * excess * (1.0 if delta_w > 0 else -1.0)
+                prob_a = float(1.0 / (1.0 + np.exp(-(logit_a + logit_shift))))
+                cross_weight_adjusted = True
+                warning_reason = f"Trận Open Weight (không giới hạn cân nặng, chênh lệch {weight_diff_lbs:.0f} lbs) — đã áp dụng hiệu chỉnh trọng lượng thực tế."
+        elif fight_mode != "Auto" and fight_mode in DIVISION_WEIGHT_LBS:
+            # User explicitly picked a specific weight class
+            if fight_mode not in prof_a.get("divisions_history", []) or fight_mode not in prof_b.get("divisions_history", []):
+                warning_reason = f"Lưu ý: Ít nhất một võ sĩ chưa từng thi đấu ở hạng {fight_mode} trong dữ liệu lịch sử."
+        else:
+            # Auto mode: only adjust if fighters are genuinely in DIFFERENT current divisions
+            if not same_current_div and abs(delta_w) > 15.0:
+                excess = abs(delta_w) - 15.0
+                logit_a = float(np.log(np.clip(prob_a, 1e-6, 1.0 - 1e-6) / (1.0 - np.clip(prob_a, 1e-6, 1.0 - 1e-6))))
+                logit_shift = 0.045 * excess * (1.0 if delta_w > 0 else -1.0)
+                prob_a = float(1.0 / (1.0 + np.exp(-(logit_a + logit_shift))))
+                cross_weight_adjusted = True
+                warning_reason = (
+                    f"Khác hạng cân hiện tại ({div_a} vs {div_b}, chênh lệch {weight_diff_lbs:.0f} lbs) "
+                    "— đã áp dụng hiệu chỉnh trọng lượng thực tế."
+                )
+
         prob_b = 1.0 - prob_a
 
         winner = str(prof_a["fighter"]) if prob_a >= prob_b else str(prof_b["fighter"])
@@ -131,6 +282,11 @@ class UFCPredictor:
             "predicted_winner": winner,
             "confidence": round(confidence, 4),
             "model_name": self.metrics.get("best_model", "Unknown"),
+            "fight_mode": fight_mode,
+            "shared_divisions": shared_divisions,
+            "weight_diff_lbs": weight_diff_lbs,
+            "cross_weight_adjusted": cross_weight_adjusted,
+            "warning_reason": warning_reason,
         }
 
 
@@ -147,6 +303,8 @@ def main() -> None:
     print(f"{fa['fighter']} vs. {fb['fighter']}")
     print(f"  {fa['fighter']:25s}: {result['prob_a'] * 100:5.1f}%  (Record: {int(fa['wins'])}-{int(fa['losses'])}, Reach: {fa['reach_in']}\")")
     print(f"  {fb['fighter']:25s}: {result['prob_b'] * 100:5.1f}%  (Record: {int(fb['wins'])}-{int(fb['losses'])}, Reach: {fb['reach_in']}\")")
+    if result.get("cross_weight_adjusted"):
+        print(f"  [!] Khac hang can (chenh lech {result['weight_diff_lbs']:.0f} lbs) - da hieu chinh trong luong.")
     print(f"--> Du doan thang: {result['predicted_winner']} ({result['confidence'] * 100:.1f}%)")
 
 
