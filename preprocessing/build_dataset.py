@@ -217,6 +217,9 @@ class FighterState:
     """Running strictly pre-fight historical accumulator for a single fighter."""
 
     def __init__(self) -> None:
+        self.elo = 1500.0
+        self.opp_elo_sum = 0.0
+        self.opp_elo_count = 0
         self.fights = 0
         self.wins = 0
         self.losses = 0
@@ -311,6 +314,8 @@ class FighterState:
         total_str_pm = (self.total_str_landed / sm) if sm > 0 else np.nan
 
         return {
+            "elo": float(self.elo),
+            "avg_opp_elo": (self.opp_elo_sum / self.opp_elo_count) if self.opp_elo_count > 0 else 1500.0,
             "fights": float(f),
             "wins": float(self.wins),
             "losses": float(self.losses),
@@ -406,6 +411,8 @@ class FighterState:
 
 
 DIFF_COLS = [
+    "elo",
+    "avg_opp_elo",
     "fights",
     "wins",
     "losses",
@@ -525,15 +532,25 @@ def main() -> None:
             own_a = fight_stats_map.get((event_name, str(r.BOUT), fa))
             own_b = fight_stats_map.get((event_name, str(r.BOUT), fb))
 
-            out_a = "W" if outcome == "W/L" else ("L" if outcome == "L/W" else "NC")
-            out_b = "L" if outcome == "W/L" else ("W" if outcome == "L/W" else "NC")
+            out_a = "W" if outcome == "W/L" else ("L" if outcome == "L/W" else ("D" if outcome == "D/D" else "NC"))
+            out_b = "L" if outcome == "W/L" else ("W" if outcome == "L/W" else ("D" if outcome == "D/D" else "NC"))
 
-            pending_updates.append((fa, fight_date, out_a, method_bucket, duration_min, own_a, own_b))
-            pending_updates.append((fb, fight_date, out_b, method_bucket, duration_min, own_b, own_a))
+            pending_updates.append((fa, fight_date, out_a, method_bucket, duration_min, own_a, own_b, float(snap_b["elo"]), float(snap_a["elo"])))
+            pending_updates.append((fb, fight_date, out_b, method_bucket, duration_min, own_b, own_a, float(snap_a["elo"]), float(snap_b["elo"])))
 
         # Apply updates only after the entire event has been snapshotted
-        for fa_name, fdate, out, mbucket, dur, own_s, opp_s in pending_updates:
-            states[fa_name].update(fdate, out, mbucket, dur, own_s, opp_s)
+        for fa_name, fdate, out, mbucket, dur, own_s, opp_s, opp_elo_pre, own_elo_pre in pending_updates:
+            st = states[fa_name]
+            # Track average pre-fight Elo of opponents (Strength of Schedule)
+            st.opp_elo_sum += opp_elo_pre
+            st.opp_elo_count += 1
+            # Update Elo rating (slightly higher K for early fights so fighters calibrate faster)
+            if out in {"W", "L", "D"}:
+                k = 40.0 if st.fights < 5 else 32.0
+                expected = 1.0 / (1.0 + 10.0 ** ((opp_elo_pre - own_elo_pre) / 400.0))
+                score = 1.0 if out == "W" else (0.0 if out == "L" else 0.5)
+                st.elo += k * (score - expected)
+            st.update(fdate, out, mbucket, dur, own_s, opp_s)
 
     dataset = pd.DataFrame(rows)
     dataset_path = PROCESSED_DIR / "ufc_ml_dataset.csv"

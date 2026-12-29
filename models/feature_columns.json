@@ -1,4 +1,6 @@
 [
+  "diff_elo",
+  "diff_avg_opp_elo",
   "diff_fights",
   "diff_wins",
   "diff_losses",

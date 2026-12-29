@@ -588,6 +588,8 @@ HTML_PAGE = r"""<!DOCTYPE html>
       const rows = [
         ['Hạng cân hiện tại', fa.current_division || '—', fb.current_division || '—'],
         ['Các hạng cân đã đấu', fmtDivs(fa.divisions_history), fmtDivs(fb.divisions_history)],
+        ['Điểm Elo', fmt(fa.elo, '', 0), fmt(fb.elo, '', 0)],
+        ['Elo đối thủ TB (SOS)', fmt(fa.avg_opp_elo, '', 0), fmt(fb.avg_opp_elo, '', 0)],
         ['Thành tích UFC (W-L)', `${Math.round(fa.wins || 0)}-${Math.round(fa.losses || 0)}`, `${Math.round(fb.wins || 0)}-${Math.round(fb.losses || 0)}`],
         ['Tỷ lệ thắng', fmtPct(fa.win_rate), fmtPct(fb.win_rate)],
         ['Chuỗi thắng hiện tại', Math.round(fa.win_streak || 0), Math.round(fb.win_streak || 0)],

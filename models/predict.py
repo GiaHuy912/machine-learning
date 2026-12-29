@@ -71,6 +71,8 @@ def normalize_division(raw: object) -> str:
     return "Unknown"
 
 DIFF_COLS = [
+    "elo",
+    "avg_opp_elo",
     "fights",
     "wins",
     "losses",
