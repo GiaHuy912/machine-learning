@@ -315,7 +315,8 @@ class FighterState:
 
         return {
             "elo": float(self.elo),
-            "avg_opp_elo": (self.opp_elo_sum / self.opp_elo_count) if self.opp_elo_count > 0 else 1500.0,
+            # Bayesian smoothing (m=5 prior fights at Elo 1500) to avoid small-sample spikes
+            "avg_opp_elo": (self.opp_elo_sum + 5.0 * 1500.0) / (self.opp_elo_count + 5.0),
             "fights": float(f),
             "wins": float(self.wins),
             "losses": float(self.losses),
