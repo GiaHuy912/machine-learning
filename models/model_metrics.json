@@ -5,136 +5,136 @@
   "test_fights": 2069,
   "models": {
     "DecisionTree_ID3": {
-      "row_accuracy": 0.5872402126631223,
-      "row_roc_auc": 0.6261205659461019,
-      "row_log_loss": 0.6794419601431171,
+      "row_accuracy": 0.6019816336394394,
+      "row_roc_auc": 0.6281195095918692,
+      "row_log_loss": 0.6751252368112104,
       "fight_count": 2069,
-      "fight_accuracy": 0.6022232962783953,
-      "fight_roc_auc": 0.628696667233785,
-      "fight_log_loss": 0.6684090088576745,
-      "fight_f1": 0.6413943355119825
+      "fight_accuracy": 0.6002899951667472,
+      "fight_roc_auc": 0.6308966143027278,
+      "fight_log_loss": 0.6667246937328993,
+      "fight_f1": 0.6415257910706545
     },
     "DecisionTree_CART": {
-      "row_accuracy": 0.5886901884968584,
-      "row_roc_auc": 0.6253120648408075,
-      "row_log_loss": 0.6817848210774013,
+      "row_accuracy": 0.5998066698888351,
+      "row_roc_auc": 0.6269666771866031,
+      "row_log_loss": 0.6734743088098393,
       "fight_count": 2069,
-      "fight_accuracy": 0.6118898018366361,
-      "fight_roc_auc": 0.6263138244579292,
-      "fight_log_loss": 0.6705874696861663,
-      "fight_f1": 0.6519289120069354
+      "fight_accuracy": 0.597873368777187,
+      "fight_roc_auc": 0.6310917975765137,
+      "fight_log_loss": 0.6642427583771723,
+      "fight_f1": 0.6395147313691508
     },
     "LogisticRegression": {
-      "row_accuracy": 0.625664572257129,
-      "row_roc_auc": 0.6740480255730231,
-      "row_log_loss": 0.6467232343712496,
+      "row_accuracy": 0.6290478492025133,
+      "row_roc_auc": 0.6778765504544635,
+      "row_log_loss": 0.644595657920542,
       "fight_count": 2069,
-      "fight_accuracy": 0.6244562590623489,
-      "fight_roc_auc": 0.6672810450103027,
-      "fight_log_loss": 0.6467232343712495,
-      "fight_f1": 0.669220945083014
+      "fight_accuracy": 0.6278395360077332,
+      "fight_roc_auc": 0.6704540728558196,
+      "fight_log_loss": 0.644595657920542,
+      "fight_f1": 0.6723404255319149
     },
     "SVM_RBF": {
-      "row_accuracy": 0.6232479458675688,
-      "row_roc_auc": 0.6614555215766542,
-      "row_log_loss": 0.6541727473504962,
+      "row_accuracy": 0.6251812469792171,
+      "row_roc_auc": 0.6606439836281446,
+      "row_log_loss": 0.6544305928915576,
       "fight_count": 2069,
-      "fight_accuracy": 0.6220396326727888,
-      "fight_roc_auc": 0.6553658859335716,
-      "fight_log_loss": 0.6541698933791629,
-      "fight_f1": 0.6663822525597269
+      "fight_accuracy": 0.6230062832286128,
+      "fight_roc_auc": 0.6544197432843721,
+      "fight_log_loss": 0.6544281609748086,
+      "fight_f1": 0.6666666666666666
     },
     "RandomForest": {
-      "row_accuracy": 0.6215563073948768,
-      "row_roc_auc": 0.6683990299855562,
-      "row_log_loss": 0.6522268597680622,
+      "row_accuracy": 0.623972933784437,
+      "row_roc_auc": 0.6701536245541388,
+      "row_log_loss": 0.6517096579454984,
       "fight_count": 2069,
-      "fight_accuracy": 0.6215563073948768,
-      "fight_roc_auc": 0.6633509140059358,
-      "fight_log_loss": 0.6520453348531638,
-      "fight_f1": 0.6638042078145127
+      "fight_accuracy": 0.626389560173997,
+      "fight_roc_auc": 0.6654605947182366,
+      "fight_log_loss": 0.6515107296093572,
+      "fight_f1": 0.6678126342930812
     },
     "HistGradientBoosting": {
-      "row_accuracy": 0.623972933784437,
-      "row_roc_auc": 0.6660311098891061,
-      "row_log_loss": 0.6523164246246985,
+      "row_accuracy": 0.6259062348960851,
+      "row_roc_auc": 0.6677122362122061,
+      "row_log_loss": 0.6526462956695095,
       "fight_count": 2069,
-      "fight_accuracy": 0.6201063315611407,
-      "fight_roc_auc": 0.662315922796272,
-      "fight_log_loss": 0.6511680941580573,
-      "fight_f1": 0.6620808254514188
+      "fight_accuracy": 0.6292895118414693,
+      "fight_roc_auc": 0.6649114349987713,
+      "fight_log_loss": 0.6517015392499752,
+      "fight_f1": 0.6698235040895394
     },
     "GradientBoosting": {
-      "row_accuracy": 0.6288061865635572,
-      "row_roc_auc": 0.67356738673334,
-      "row_log_loss": 0.646903700864533,
+      "row_accuracy": 0.6227646205896569,
+      "row_roc_auc": 0.6738058957274187,
+      "row_log_loss": 0.6468912564713447,
       "fight_count": 2069,
-      "fight_accuracy": 0.6326727887868535,
-      "fight_roc_auc": 0.6691780562959602,
-      "fight_log_loss": 0.6464365947236643,
-      "fight_f1": 0.6743787489288775
+      "fight_accuracy": 0.6230062832286128,
+      "fight_roc_auc": 0.6692480009073895,
+      "fight_log_loss": 0.6464007768757293,
+      "fight_f1": 0.6649484536082474
     }
   },
   "top_features": [
     {
       "feature": "diff_age",
-      "importance": 0.07978276234062107
+      "importance": 0.07766416999220474
     },
     {
       "feature": "diff_elo",
-      "importance": 0.022352275681823713
+      "importance": 0.02100234047170596
     },
     {
       "feature": "diff_td_pf",
-      "importance": 0.0064957930377331635
-    },
-    {
-      "feature": "diff_avg_opp_elo",
-      "importance": 0.0048867187399622425
-    },
-    {
-      "feature": "diff_days_since_last",
-      "importance": 0.004719955166849893
-    },
-    {
-      "feature": "diff_recent_sig_abs_pm",
-      "importance": 0.004026007291694056
+      "importance": 0.007424672856064754
     },
     {
       "feature": "diff_sig_str_abs_pm",
-      "importance": 0.0038374602085936016
+      "importance": 0.0063539812196944795
     },
     {
-      "feature": "diff_reach_in",
-      "importance": 0.0034784264994003194
-    },
-    {
-      "feature": "b_fights",
-      "importance": 0.0032524444835858313
+      "feature": "diff_avg_opp_elo",
+      "importance": 0.004951310059122749
     },
     {
       "feature": "diff_sig_str_acc",
-      "importance": 0.0028652177731948864
+      "importance": 0.004416256245092981
     },
     {
-      "feature": "a_fights",
-      "importance": 0.0028296954676982344
+      "feature": "diff_days_since_last",
+      "importance": 0.0037220017655740234
     },
     {
-      "feature": "diff_weight_lbs",
-      "importance": 0.001978736958218291
+      "feature": "diff_reach_in",
+      "importance": 0.0031271601007391847
     },
     {
       "feature": "diff_sig_str_pm",
-      "importance": 0.0018989614229805024
+      "importance": 0.0022386936575063132
+    },
+    {
+      "feature": "b_fights",
+      "importance": 0.002150683605088091
+    },
+    {
+      "feature": "diff_recent_sig_abs_pm",
+      "importance": 0.0019187739049202762
+    },
+    {
+      "feature": "diff_finish_rate",
+      "importance": 0.0017155098123909224
+    },
+    {
+      "feature": "a_fights",
+      "importance": 0.0015608936121405403
+    },
+    {
+      "feature": "diff_sig_str_def",
+      "importance": 0.0014724893541126494
     },
     {
       "feature": "diff_win_streak",
-      "importance": 0.0015872469871593686
-    },
-    {
-      "feature": "diff_td_def",
-      "importance": 0.001498536124768357
+      "importance": 0.0012395576394011593
     }
   ]
 }

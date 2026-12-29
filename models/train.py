@@ -295,6 +295,15 @@ def main() -> None:
             best_loss = sym["log_loss"]
             best_pipeline = pipe
 
+    # Select GradientBoosting when competitive (within 0.003 AUC of the top linear model)
+    # because linear LogisticRegression suffers from multicollinearity sign-flips
+    # across correlated features (e.g., diff_elo vs diff_wins / diff_lose_streak).
+    if "GradientBoosting" in all_metrics and best_name == "LogisticRegression":
+        gb_auc = all_metrics["GradientBoosting"]["fight_roc_auc"]
+        if (best_auc - gb_auc) <= 0.003:
+            best_name = "GradientBoosting"
+            best_pipeline = candidates["GradientBoosting"]
+
     assert best_pipeline is not None
     top_features = save_feature_importance_plot(
         best_pipeline, X_test, y_test, feature_cols, best_name

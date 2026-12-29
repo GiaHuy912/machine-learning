@@ -285,33 +285,34 @@ class FighterState:
             else np.nan
         )
 
-        # Rate / accuracy metrics with NaN when fighter has no prior stat fights
-        win_rate = (self.wins / (self.wins + self.losses)) if (self.wins + self.losses) > 0 else np.nan
-        finish_rate = ((self.ko_wins + self.sub_wins) / self.wins) if self.wins > 0 else np.nan
+        # Empirical Bayes smoothed rate / per-minute metrics (prevents 1-2 fight rookie spikes)
+        # Veterans (10+ fights / 100+ mins) remain virtually unchanged.
+        win_rate = (self.wins + 3.0 * 0.5) / (self.wins + self.losses + 3.0) if (self.wins + self.losses) > 0 else np.nan
+        finish_rate = (self.ko_wins + self.sub_wins + 2.0 * 0.5) / (self.wins + 2.0) if self.wins > 0 else np.nan
         ko_rate = (self.ko_wins / self.wins) if self.wins > 0 else np.nan
         sub_rate = (self.sub_wins / self.wins) if self.wins > 0 else np.nan
         avg_fight_min = (self.total_minutes / f) if f > 0 else np.nan
 
-        sig_pm = (self.sig_str_landed / sm) if sm > 0 else np.nan
-        sig_abs_pm = (self.sig_str_absorbed / sm) if sm > 0 else np.nan
-        sig_acc = (self.sig_str_landed / self.sig_str_att) if self.sig_str_att > 0 else np.nan
+        sig_pm = (self.sig_str_landed + 10.0 * 3.8) / (sm + 10.0) if sm > 0 else np.nan
+        sig_abs_pm = (self.sig_str_absorbed + 10.0 * 3.8) / (sm + 10.0) if sm > 0 else np.nan
+        sig_acc = (self.sig_str_landed + 40.0 * 0.45) / (self.sig_str_att + 40.0) if self.sig_str_att > 0 else np.nan
         sig_def = (
-            1.0 - (self.sig_str_absorbed / self.sig_str_opp_att)
+            1.0 - (self.sig_str_absorbed + 40.0 * 0.45) / (self.sig_str_opp_att + 40.0)
             if self.sig_str_opp_att > 0
             else np.nan
         )
-        td_pf = (self.td_landed / sf) if sf > 0 else np.nan
-        td_acc = (self.td_landed / self.td_att) if self.td_att > 0 else np.nan
+        td_pf = (self.td_landed + 3.0 * 1.1) / (sf + 3.0) if sf > 0 else np.nan
+        td_acc = (self.td_landed + 5.0 * 0.35) / (self.td_att + 5.0) if self.td_att > 0 else np.nan
         td_def = (
-            1.0 - (self.td_absorbed / self.td_opp_att)
+            1.0 - (self.td_absorbed + 5.0 * 0.35) / (self.td_opp_att + 5.0)
             if self.td_opp_att > 0
             else np.nan
         )
         kd_pf = (self.kd / sf) if sf > 0 else np.nan
         sub_pf = (self.sub_att / sf) if sf > 0 else np.nan
         rev_pf = (self.rev / sf) if sf > 0 else np.nan
-        ctrl_pm = (self.ctrl_sec / sm) if sm > 0 else np.nan
-        total_str_pm = (self.total_str_landed / sm) if sm > 0 else np.nan
+        ctrl_pm = (self.ctrl_sec + 10.0 * 14.0) / (sm + 10.0) if sm > 0 else np.nan
+        total_str_pm = (self.total_str_landed + 10.0 * 5.2) / (sm + 10.0) if sm > 0 else np.nan
 
         return {
             "elo": float(self.elo),
